@@ -1,0 +1,13 @@
+# kredensial / rahasia
+set_postproxy_key.sh
+set_smtp_pass.sh
+.env
+*.env
+
+# artefak build (regenerable via build_site.py)
+/site/
+site-bundle.zip
+
+# backup & logs
+*.bak
+*.log
