@@ -15,10 +15,11 @@ import shutil
 import sys
 import datetime
 
-ROOT = pathlib.Path("/root/sites/blog")
+# Path relatif ke lokasi skrip -> portabel (jalan lokal maupun di CI GitHub Actions)
+ROOT = pathlib.Path(__file__).resolve().parent
 ART = ROOT / "articles"
 OUT = ROOT / "site"
-LEGAL = pathlib.Path("/root/sites/legal-pages/out")
+LEGAL = ROOT / "legal"
 
 SITE_NAME = "Dari Jauh"          # <-- ganti
 BASE_URL = "https://darijauh.id"  # <-- ganti
