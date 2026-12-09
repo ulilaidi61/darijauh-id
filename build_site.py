@@ -12,6 +12,7 @@ import html
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 import datetime
 
@@ -19,6 +20,7 @@ import datetime
 ROOT = pathlib.Path(__file__).resolve().parent
 ART = ROOT / "articles"
 OUT = ROOT / "site"
+NL = chr(10)
 LEGAL = ROOT / "legal"
 
 SITE_NAME = "Dari Jauh"          # <-- ganti
@@ -217,6 +219,72 @@ def meta_from(md: str) -> tuple[str, str]:
     return focus, kw
 
 
+
+def pub_dates() -> dict:
+    """Tanggal publikasi tiap artikel dari commit git pertama (fallback: mtime file)."""
+    out = subprocess.run(
+        ["git", "-C", str(ROOT), "log", "--diff-filter=A", "--name-only",
+         "--format=COMMIT|%ad", "--date=short"],
+        capture_output=True, text=True).stdout
+    dates, cur = {}, None
+    for line in out.splitlines():
+        if line.startswith("COMMIT|"):
+            cur = line.split("|", 1)[1].strip()
+        elif line.strip().startswith("articles/") and line.strip().endswith(".md"):
+            dates.setdefault(line.strip(), cur)
+    result = {}
+    for art in sorted(ART.glob("*.md")):
+        key = f"articles/{art.name}"
+        iso = dates.get(key)
+        if not iso:
+            iso = datetime.date.fromtimestamp(art.stat().st_mtime).isoformat()
+        result[art.name] = iso
+    return result
+
+
+def build_feed(entries, bodies, dates) -> str:
+    """RSS 2.0 feed dari seluruh artikel (urutan terbaru lebih dulu)."""
+    def esc(s: str) -> str:
+        return html.escape(s, quote=False)
+
+    # urutkan terbaru lebih dulu (standar feed)
+    def sort_key(e):
+        iso = dates.get(f"{e[1]}.md", "") or "0000-00-00"
+        return (iso, e[0])
+
+    items = []
+    for num, slug, title, _focus, _kw, desc in sorted(entries, key=sort_key, reverse=True):
+        iso = dates.get(f"{slug}.md", "") or datetime.date.today().isoformat()
+        stamp = f"{iso}T08:00:00+07:00"
+        link = f"{BASE_URL}/{slug}.html"
+        body = bodies.get(slug, "")
+        items.append(
+            "    <item>" + NL
+            + f"      <title>{esc(title)}</title>" + NL
+            + f"      <link>{link}</link>" + NL
+            + f'      <guid isPermaLink="true">{link}</guid>' + NL
+            + f"      <pubDate>{stamp}</pubDate>" + NL
+            + f"      <description>{esc(desc)}</description>" + NL
+            + f"      <content:encoded><![CDATA[{body}]]></content:encoded>" + NL
+            + "    </item>"
+        )
+
+    head = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"',
+        '     xmlns:atom="http://www.w3.org/2005/Atom">',
+        "  <channel>",
+        f"    <title>{esc(SITE_NAME)}</title>",
+        f"    <link>{BASE_URL}/</link>",
+        "    <description>Panduan praktis hosting, VPS, dan self-hosting dalam Bahasa Indonesia.</description>",
+        "    <language>id</language>",
+        f'    <atom:link href="{BASE_URL}/feed.xml" rel="self" type="application/rss+xml"/>',
+        "    <lastBuildDate>" + datetime.datetime.now().strftime("%a, %d %b %Y %H:%M:%S +0700") + "</lastBuildDate>",
+    ]
+    tail = ["  </channel>", "</rss>", ""]
+    return NL.join(head + items + tail)
+
+
 def page_shell(title: str, desc: str, content: str, extra_head: str = "") -> str:
     # Kalau title sudah memuat SITE_NAME, jangan tambah ganda
     full_title = title if SITE_NAME in title else f"{title} — {SITE_NAME}"
@@ -241,6 +309,7 @@ def page_shell(title: str, desc: str, content: str, extra_head: str = "") -> str
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="{SITE_NAME}" href="/feed.xml">
 {extra_head}
 </head>
 <body>
@@ -256,7 +325,7 @@ def page_shell(title: str, desc: str, content: str, extra_head: str = "") -> str
 </main>
 <footer><div class="wrap">
   <p>&copy; {datetime.date.today().year} {SITE_NAME}. Hak cipta dilindungi.</p>
-  <p><a href="/about.html">Tentang</a><a href="/contact.html">Kontak</a><a href="/privacy-policy.html">Kebijakan Privasi</a><a href="/disclaimer.html">Disclaimer</a><a href="/sitemap.xml">Sitemap</a><a href="https://www.facebook.com/profile.php?id=61596802485259" target="_blank" rel="noopener">Facebook</a></p>
+  <p><a href="/about.html">Tentang</a><a href="/contact.html">Kontak</a><a href="/privacy-policy.html">Kebijakan Privasi</a><a href="/disclaimer.html">Disclaimer</a><a href="/sitemap.xml">Sitemap</a><a href="/feed.xml">RSS</a><a href="https://www.facebook.com/profile.php?id=61596802485259" target="_blank" rel="noopener">Facebook</a></p>
 </div></footer>
 </body>
 </html>"""
@@ -276,6 +345,7 @@ def main() -> None:
         sys.exit(f"Tidak ada artikel di {ART}")
 
     entries = []
+    bodies = {}
     for p in articles:
         md = p.read_text(encoding="utf-8")
         slug = slug_from(p)
@@ -300,6 +370,7 @@ def main() -> None:
         html_text = page_shell(title, desc, body)
         (OUT / f"{slug}.html").write_text(html_text, encoding="utf-8")
         entries.append((num, slug, title, focus, kw, desc))
+        bodies[slug] = body
         print(f"  {slug}.html")
 
     # index
@@ -362,8 +433,16 @@ def main() -> None:
     sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>\n"
     (OUT / "sitemap.xml").write_text(sitemap, encoding="utf-8")
 
-    robots = f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n"
+    robots = (
+        f"User-agent: *\nAllow: /\n\n"
+        f"Sitemap: {BASE_URL}/sitemap.xml\n"
+    )
     (OUT / "robots.txt").write_text(robots, encoding="utf-8")
+
+    # feed RSS (untuk reader, dan untuk export ke Blogger/Filebeat RSS later)
+    dates = pub_dates()
+    (OUT / "feed.xml").write_text(build_feed(entries, bodies, dates), encoding="utf-8")
+    print(f"  (feed) feed.xml ({len(entries)} item)")
 
     print(f"\nSelesai: {len(entries)} artikel + {len(CLUSTERS)} klaster -> {OUT}")
 
