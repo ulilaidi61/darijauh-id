@@ -430,6 +430,7 @@ def main() -> None:
         urls.append(f"  <url><loc>{BASE_URL}/{slug}.html</loc><lastmod>{today}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>")
     for legal in ["about", "contact", "privacy-policy", "disclaimer"]:
         urls.append(f"  <url><loc>{BASE_URL}/{legal}.html</loc><lastmod>{today}</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>")
+    urls.append(f"  <url><loc>{BASE_URL}/feed.xml</loc><lastmod>{today}</lastmod><changefreq>daily</changefreq><priority>0.3</priority></url>")
     sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>\n"
     (OUT / "sitemap.xml").write_text(sitemap, encoding="utf-8")
 
