@@ -28,8 +28,10 @@ AUTHOR = "Ulil Aidi"                  # <-- ganti
 CLUSTERS = [
     (1, 5, "Fundamentals & Decision", "Membandingkan opsi hosting dan memahami keputusan dasar sebelum beli."),
     (6, 11, "Setup Praktis", "Tutorial langkah demi langkah, bisa langsung disalin."),
-    (12, 16, "Optimasi & Troubleshooting", "MengVK diagnosa masalah performa dan keamanan server."),
+    (12, 16, "Optimasi & Troubleshooting", "Mengenal diagnosa masalah performa dan keamanan server."),
     (17, 20, "WordPress & Monetisasi", "Situs, konten, dan cara menghasilkannya dari-traffic."),
+    (21, 30, "Server Rumah & Blog", "Mengelola blog dan server dari STB di rumah: tunnel, domain, monitoring, dan CDN."),
+    (31, 35, "STB Bekas Jadi Server", "Mengubah STB dan TV box bekas jadi server kecil, hemat listrik, dan berguna sehari-hari."),
 ]
 
 
